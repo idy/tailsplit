@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -33,8 +34,9 @@ type Server struct {
 	active   sync.Mutex
 	requests sync.WaitGroup
 
-	sessionsMu sync.Mutex
-	sessions   map[string]*serviceSession
+	cleanupTimeout time.Duration
+	sessionsMu     sync.Mutex
+	sessions       map[string]*serviceSession
 }
 
 type serviceSession struct {
@@ -198,6 +200,20 @@ func (s *Server) handleAuthenticated(ctx context.Context, connection net.Conn) {
 		return
 	}
 	defer s.active.Unlock()
+	defer s.watchCleanup(ctx, request.Op)()
+	// Start the lifetime monitor before opening any core. Both explicit stop
+	// and a vanished app close the engine, DNS session and routes.
+	watched := make(chan struct{})
+	go func() {
+		defer close(watched)
+		var command [1]byte
+		_, _ = reader.Read(command[:])
+		cancel()
+	}()
+	defer func() {
+		_ = connection.SetReadDeadline(time.Now())
+		<-watched
+	}()
 	config, err := serviceConfig(*request.Config, runtimeUserDirectory(s.Base, s.userKey()))
 	if err != nil {
 		fail(err.Error())
@@ -221,19 +237,6 @@ func (s *Server) handleAuthenticated(ctx context.Context, connection net.Conn) {
 			return
 		}
 	}
-	// Start the lifetime monitor before opening any core. Both explicit stop
-	// and a vanished app close the engine, DNS session and routes.
-	watched := make(chan struct{})
-	go func() {
-		defer close(watched)
-		var command [1]byte
-		_, _ = reader.Read(command[:])
-		cancel()
-	}()
-	defer func() {
-		_ = connection.SetReadDeadline(time.Now())
-		<-watched
-	}()
 	run := s.Run
 	if request.Op == "login" || request.Op == "login-new" {
 		run = s.Login
@@ -259,6 +262,35 @@ func (s *Server) handleAuthenticated(ctx context.Context, connection net.Conn) {
 	}
 }
 
+func (s *Server) watchCleanup(ctx context.Context, operation string) func() {
+	if s.cleanupTimeout <= 0 {
+		return func() {}
+	}
+	finished := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		timer := time.NewTimer(s.cleanupTimeout)
+		defer timer.Stop()
+		select {
+		case <-finished:
+			return
+		case <-timer.C:
+		}
+		select {
+		case <-finished:
+			return
+		default:
+			_, _ = fmt.Fprintf(os.Stderr, "TailSplit network service: %s session failed to stop after %s of cancellation\n", operation, s.cleanupTimeout)
+			os.Exit(1)
+		}
+	})
+	return func() {
+		stop()
+		close(finished)
+	}
+}
+
+const installedCleanupTimeout = time.Minute
+
 // RunInstalled is called only by the root-owned binary installed by Installer.
 // The listener itself is created and owned by launchd, not in a user directory.
 func RunInstalled(ctx context.Context, uid int, run, login, logout, discover Runner) error {
@@ -282,6 +314,6 @@ func RunInstalled(ctx context.Context, uid int, run, login, logout, discover Run
 	}
 	defer listener.Close()
 	server := &Server{UID: uid, Base: SupportPath, BuildID: buildID, Run: run, Login: login, Logout: logout, Discover: discover,
-		Ping: tailsplit.PingSavedExitNode}
+		Ping: tailsplit.PingSavedExitNode, cleanupTimeout: installedCleanupTimeout}
 	return server.Serve(ctx, listener)
 }
