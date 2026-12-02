@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.11
+
+- Recover the macOS network service when a stopped or disconnected session
+  gets stuck during cleanup. After one minute the helper exits, allowing macOS
+  to start a fresh helper on the next connection while retaining saved device
+  state.
+
 ## 0.9.10
 
 - Fix Windows network-service state validation after Tailscale login so saved

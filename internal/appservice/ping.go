@@ -89,6 +89,7 @@ func (s *Server) pingExit(ctx context.Context, request Request) (tailsplit.ExitP
 		return s.pingLive(ctx, request.Target)
 	}
 	defer s.active.Unlock()
+	defer s.watchCleanup(ctx, request.Op)()
 	if request.ActiveOnly {
 		return tailsplit.ExitPingResult{}, tailsplit.ErrPingBusy
 	}
