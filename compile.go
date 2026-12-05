@@ -100,6 +100,9 @@ func compileWithOptions(ctx context.Context, config Config, options compileOptio
 		}
 	}
 	global := config.Rules.Mode == RoutingGlobal
+	// Global's optional local-network exception. Split already sends private
+	// destinations directly after its own rules.
+	lanDirect := global && config.Rules.GlobalLANDirect
 	var projection *domainrules.Projection
 	var source string
 	if !global {
@@ -295,6 +298,14 @@ func compileWithOptions(ctx context.Context, config Config, options compileOptio
 			dnsRules = append(dnsRules, withAction(object{"domain_suffix": []string{suffix.suffix}}, "server", suffix.server))
 		}
 	}
+	if lanDirect {
+		// Local names need the physical network's resolver and real answers,
+		// ahead of Global's fake-IP rule. Tailnet suffixes above still win.
+		appendDirectDNS(object{"domain_suffix": lanDirectSuffixes})
+		dnsRules = append(dnsRules, withAction(object{
+			"domain_suffix": lanReverseZones(), "query_type": []string{"PTR"},
+		}, "server", "dns-direct"))
+	}
 	for _, match := range directMatchers {
 		appendDirectDNS(match)
 	}
@@ -405,6 +416,14 @@ func compileWithOptions(ctx context.Context, config Config, options compileOptio
 			"ip_cidr": []string{"100.64.0.0/10", "fd7a:115c:a1e0::/48"},
 		}, "outbound", defaultTag))
 	}
+	if lanDirect {
+		// The TUN already excludes these prefixes. These rules cover the local
+		// proxy listener and reverse-mapped answers for local names.
+		routes = append(routes,
+			withAction(object{"domain_suffix": lanDirectSuffixes}, "outbound", "direct"),
+			withAction(object{"ip_cidr": prefixStrings(lanDirectPrefixes())}, "outbound", "direct"),
+		)
+	}
 	// Explicit IP ranges are meaningful even for destinations that have no
 	// DNS lookup. They are independent of the GFWList domain projection.
 	if !global && len(config.Rules.ProxyIPs) > 0 {
@@ -442,17 +461,20 @@ func compileWithOptions(ctx context.Context, config Config, options compileOptio
 		direct["domain_resolver"] = object{"server": "dns-direct", "strategy": "ipv4_only"}
 	}
 	if global {
-		// There is no client-selectable direct outbound or DNS fallback in
-		// global mode. dns-direct exists solely for Tailnet bootstrap.
+		// There is no DNS fallback in global mode, and no client-selectable
+		// direct outbound unless the local-network exception is enabled.
+		// dns-direct otherwise exists solely for Tailnet bootstrap.
 		// tailnet is an endpoint below, not a member of this outbound list;
 		// sing-box's outbound lookup also resolves endpoint tags.
-		native["outbounds"] = []object{}
+		if !lanDirect {
+			native["outbounds"] = []object{}
+		}
 		native["route"].(object)["default_domain_resolver"] = "dns-proxy"
 	}
 	if config.Interface != "" {
 		native["route"].(object)["auto_detect_interface"] = false
 		native["route"].(object)["default_interface"] = config.Interface
-		if !global {
+		if !global || lanDirect {
 			native["outbounds"].([]object)[0]["bind_interface"] = config.Interface
 		}
 		directDNS["bind_interface"] = config.Interface
@@ -517,6 +539,11 @@ func compileWithOptions(ctx context.Context, config Config, options compileOptio
 			tunIPv6.Addr().Next().String() + "/128",
 		}
 		tun["dns_mode"] = "disabled"
+	}
+	if lanDirect && config.TUN.Enabled {
+		// The OS sends local-network traffic, including ICMP, broadcast and
+		// multicast discovery, straight to the physical interface.
+		tun["route_exclude_address"] = prefixStrings(lanDirectPrefixes())
 	}
 	if config.TUN.Name != "" {
 		tun["interface_name"] = config.TUN.Name

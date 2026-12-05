@@ -446,7 +446,7 @@ var fieldTypes = map[string]string{
 	"tailscale.name": "string", "exits": "exits", "rules.routes": "routes",
 	"dns.direct": "string", "dns.proxy": "string", "dns.direct_ipv6": "bool",
 	"dns.fake_ip": "bool", "dns.magic_domains": "list",
-	"rules.mode": "string", "rules.global_exit": "string", "rules.default_exit": "string", "rules.source": "string", "rules.gfwlist": "string", "rules.final": "string",
+	"rules.mode": "string", "rules.global_exit": "string", "rules.global_lan_direct": "bool", "rules.default_exit": "string", "rules.source": "string", "rules.gfwlist": "string", "rules.final": "string",
 	"rules.proxy_domains": "list", "rules.direct_domains": "list",
 	"rules.proxy_ips": "list", "rules.direct_ips": "list",
 	"tun.enabled": "bool", "tun.mtu": "int",

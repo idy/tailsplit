@@ -57,6 +57,10 @@
     '保存后生效；切换模式不会删除已配置的规则。': 'Applies when saved. Switching modes keeps your existing rules.',
     '全局出口': 'Global exit',
     '所有接管的流量只使用这一个出口。': 'All captured traffic uses this one exit.',
+    '局域网直连': 'Local network direct',
+    '局域网、链路本地和组播地址，以及 .lan、.local 等本地主机名不经出口，直接访问。出口离线时局域网仍可用。':
+      'Local, link-local and multicast addresses and local names such as .lan and .local skip the exit. The local network stays reachable when the exit is offline.',
+    '局域网': 'Local network',
     '全局模式不使用分流规则。切回规则分流后可继续编辑。': 'Global mode does not use split rules. Switch to split routing to edit them.' ,
     '默认': 'Default',
     'Kill Switch': 'Kill Switch',

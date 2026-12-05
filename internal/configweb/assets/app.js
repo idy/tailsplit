@@ -60,6 +60,7 @@
     'rules.direct_domains': [], 'rules.proxy_ips': [], 'rules.direct_ips': [],
     'tun.enabled': false, 'tun.mtu': 1400, 'app.connect_on_start': false,
     'tailscale.name': '', exits: [], 'rules.routes': [], 'rules.global_exit': 'main', 'rules.default_exit': 'main',
+    'rules.global_lan_direct': false,
   };
   const state = {
     saved: '', base: '', draft: '', revision: '', changes: Object.create(null),
@@ -322,6 +323,8 @@
     $('#global-rules-note').hidden = !global;
     const hasExits = configuredExits(state.values).length > 0;
     $('#global-exit').disabled = !global || isLocked() || !hasExits;
+    $('#global-lan-direct-row').hidden = !global;
+    $('#global-lan-direct').disabled = !global || isLocked();
     $('#default-exit').disabled = global || isLocked() || !hasExits;
     for (const row of document.querySelectorAll('[data-primary-field]')) row.hidden = !state.values.tailscale;
     for (const id of ['split-routing-options', 'split-routing-fields']) {
@@ -2475,7 +2478,10 @@
     const placeholder = { id: 'unconfigured', kind: 'exit', name: t('Tailscale 出口'), detail: t('尚未配置出口 · 点击开始设置'), tone: 'planned' };
     if (global) {
       const id = String(fieldValue(values, 'rules.global_exit')).trim() || 'main';
-      return [records.length ? exitRoute(id, [t('全部接管流量')]) : placeholder];
+      const exit = records.length ? exitRoute(id, [t('全部接管流量')]) : placeholder;
+      // The local-network exception stays usable even while the exit blocks.
+      if (fieldValue(values, 'rules.global_lan_direct') !== true) return [exit];
+      return [{ id: 'direct', kind: 'direct', name: t('直连'), detail: t('局域网'), tone: applied ? 'ok' : 'planned' }, exit];
     }
     const final = String(fieldValue(values, 'rules.final') || 'direct');
     const defaultID = String(fieldValue(values, 'rules.default_exit')).trim() || 'main';

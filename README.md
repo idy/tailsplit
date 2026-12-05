@@ -26,7 +26,8 @@ own authorized Tailscale device.
 - **Connect from the desktop.** Guided setup, a menu-bar or tray switch, and a
   live view of your routes keep everyday use out of configuration files.
 - **Choose your mode.** Use rule-based routing for selected destinations, or
-  Global mode to send all captured traffic through one exit.
+  Global mode to send all captured traffic through one exit, optionally keeping
+  your local network direct.
 
 ## Screenshots
 

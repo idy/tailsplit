@@ -14,7 +14,7 @@ Cancellation stops the matching setup or connection and clears its pending tray 
 
 ## Home connection map and traffic rates
 
-**Home** shows this computer fanning out to Direct and each exit referenced by saved routing policy, including implicit private-domain routes, following the GizMoth serial-map layout. Global mode shows only its selected exit. Solid paths indicate a confirmed connection; dashed paths are saved routes not currently applied. Each destination shows upload and download speed from successive real router-byte samples. Missing samples display **—**, while a confirmed idle sample displays **0 B/s**. Counters reset on a new engine session. Directional pulses appear only on routes with positive measured byte deltas and stop on idle, missing or stale samples. Upload moves outward from this computer; download moves inward. TCP/UDP streams count payload; native TUN flows count IP packet bytes, excluding Tailscale transport and control overhead. These are routed-byte rates rather than physical-interface usage.
+**Home** shows this computer fanning out to Direct and each exit referenced by saved routing policy, including implicit private-domain routes, following the GizMoth serial-map layout. Global mode shows only its selected exit, plus a Direct branch labeled Local network when **Local network direct** is on. Solid paths indicate a confirmed connection; dashed paths are saved routes not currently applied. Each destination shows upload and download speed from successive real router-byte samples. Missing samples display **—**, while a confirmed idle sample displays **0 B/s**. Counters reset on a new engine session. Directional pulses appear only on routes with positive measured byte deltas and stop on idle, missing or stale samples. Upload moves outward from this computer; download moves inward. TCP/UDP streams count payload; native TUN flows count IP packet bytes, excluding Tailscale transport and control overhead. These are routed-byte rates rather than physical-interface usage.
 
 ## Saved exits and node selection
 
@@ -108,7 +108,8 @@ Web editing and recovery retain strict file checks.
 
 The titlebar routing dropdown chooses **Rule-based** or **Global (Kill-Switch)**.
 It saves immediately and reconnects active traffic. Global/TUN mode blocks
-traffic if its exit goes offline; Rule-based restores Split without deleting
+traffic if its exit goes offline, except local-network destinations when
+**Local network direct** is on; Rule-based restores Split without deleting
 saved rules. Manual disconnect or quitting restores system networking.
 During connection preflight, incomplete peer discovery is shown as checking the
 exit rather than asking for a replacement; the same connection continues once
@@ -125,8 +126,17 @@ builtin or custom rule source, `proxy_domains`, `proxy_ips`, `final: proxy`, and
 bare Tailnet addresses without a more specific route. Rule groups can send
 domains and CIDRs through other exits; unmatched traffic can go direct, use the
 default proxy exit, or use any configured exit, including `main`. Global runs only the device
-selected by `rules.global_exit` for all captured traffic. Split rules remain
-saved while hidden in Global. Connection preflight checks node availability for
+selected by `rules.global_exit` for all captured traffic. Global's **Local
+network direct** switch (`rules.global_lan_direct`, off by default) is shown
+only in Global mode. When on, private IPv4 ranges, link-local, multicast and
+broadcast addresses, and IPv6 unique-local, link-local and multicast addresses
+are excluded from the TUN and use the physical interface. Tailnet addresses and
+TailSplit's own TUN prefixes are never excluded. Names under `lan`, `home.arpa`,
+`local`, `localdomain` and `internal`, and private IPv4 reverse lookups, resolve
+through `dns.direct` with real answers; Tailnet MagicDNS and custom domains keep
+precedence. Local-network traffic stays reachable while the exit is offline and
+does not pass through TailSplit, so it is not counted in Home's traffic rates.
+Split rules remain saved while hidden in Global. Connection preflight checks node availability for
 the default gateway, explicit final exit and nonempty rule groups. Other retained
 endpoints with an identity guard must authenticate to their configured Tailnet,
 but their nodes need not be online. Signed-out optional devices with known DNS

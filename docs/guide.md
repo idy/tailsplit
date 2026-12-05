@@ -397,6 +397,14 @@ disable proxy/Tailnet IPv6 or change the operating system's IPv6 setting.
 Desktop auto-connect is enabled once a device and gateway are configured.
 Existing configuration files and legacy omitted-field semantics are preserved.
 
+`rules.mode: global` sends all captured traffic through `rules.global_exit` and
+requires `tun.enabled: true`. Set `rules.global_lan_direct: true` to keep local
+networks reachable in Global mode: private, link-local, multicast and broadcast
+destinations bypass the TUN, and local names such as `nas.lan` resolve through
+`dns.direct`. Tailnet addresses still use the exit, and Internet traffic is still
+blocked when the exit is offline. Split mode always sends private destinations
+directly and ignores this field.
+
 DNS is always served inside the TUN at `172.31.255.2:53` and
 `[fd74:6169:6c73::2]:53`, including when `tun.enabled: false`. The switch only
 controls whole-system traffic capture and system DNS publishing. DNS listener

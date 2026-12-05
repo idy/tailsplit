@@ -74,15 +74,18 @@ type DNSConfig struct {
 type RulesConfig struct {
 	// Source is the preferred YAML field. Normalize resolves it into GFWList
 	// to preserve the existing app-service wire format and cache ownership.
-	Source        *string  `yaml:"source,omitempty" json:"-"`
-	Mode          string   `yaml:"mode"`
-	GlobalExit    string   `yaml:"global_exit"`
-	DefaultExit   string   `yaml:"default_exit"`
-	GFWList       string   `yaml:"gfwlist,omitempty"`
-	ProxyDomains  []string `yaml:"proxy_domains"`
-	ProxyIPs      []string `yaml:"proxy_ips"`
-	DirectDomains []string `yaml:"direct_domains"`
-	DirectIPs     []string `yaml:"direct_ips"`
+	Source     *string `yaml:"source,omitempty" json:"-"`
+	Mode       string  `yaml:"mode"`
+	GlobalExit string  `yaml:"global_exit"`
+	// GlobalLANDirect keeps local-network, link-local and multicast
+	// destinations and local hostnames off Global's exit. Split always does.
+	GlobalLANDirect bool     `yaml:"global_lan_direct,omitempty"`
+	DefaultExit     string   `yaml:"default_exit"`
+	GFWList         string   `yaml:"gfwlist,omitempty"`
+	ProxyDomains    []string `yaml:"proxy_domains"`
+	ProxyIPs        []string `yaml:"proxy_ips"`
+	DirectDomains   []string `yaml:"direct_domains"`
+	DirectIPs       []string `yaml:"direct_ips"`
 	// Final is direct, proxy (the default exit) or an exit ID.
 	Final string `yaml:"final"`
 	// Routes send additional domains and CIDRs through a chosen exit. Explicit
