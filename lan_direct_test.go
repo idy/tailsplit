@@ -200,8 +200,10 @@ func TestGlobalLANDirectKeepsLocalNetworkOffTheExit(t *testing.T) {
 
 func TestGlobalLANDirectOffAndSplitAreUnchanged(t *testing.T) {
 	// Each test configuration lives in its own directory; compare policy only.
+	// Paths appear JSON-escaped, which matters for Windows backslashes.
 	normalized := func(config Config, compiled Compiled) string {
-		return strings.ReplaceAll(string(compiled.JSON), config.StateDir, "STATE")
+		encoded, _ := json.Marshal(config.StateDir)
+		return strings.ReplaceAll(string(compiled.JSON), strings.Trim(string(encoded), `"`), "STATE")
 	}
 	offConfig, off, _ := compileLANDirectTest(t, "global", "false")
 	data := strings.Replace(lanDirectTestConfig, "  global_lan_direct: %LAN%\n", "", 1)
