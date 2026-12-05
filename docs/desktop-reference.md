@@ -128,14 +128,16 @@ domains and CIDRs through other exits; unmatched traffic can go direct, use the
 default proxy exit, or use any configured exit, including `main`. Global runs only the device
 selected by `rules.global_exit` for all captured traffic. Global's **Local
 network direct** switch (`rules.global_lan_direct`, off by default) is shown
-only in Global mode. When on, private IPv4 ranges, link-local, multicast and
-broadcast addresses, and IPv6 unique-local, link-local and multicast addresses
-are excluded from the TUN and use the physical interface. Tailnet addresses and
-TailSplit's own TUN prefixes are never excluded. Names under `lan`, `home.arpa`,
+only in Global mode. When on, link-local, multicast and broadcast addresses
+are excluded from the TUN, so local discovery uses the physical interface
+directly. Private IPv4 ranges and IPv6 unique-local addresses stay in the TUN
+and use the direct outbound after the Tailnet rules, as in Split: Tailnet
+addresses, MagicDNS names and `tailscale.domains` names, including answers in
+private ranges, still use the Global exit. Names under `lan`, `home.arpa`,
 `local`, `localdomain` and `internal`, and private IPv4 reverse lookups, resolve
-through `dns.direct` with real answers; Tailnet MagicDNS and custom domains keep
-precedence. Local-network traffic stays reachable while the exit is offline and
-does not pass through TailSplit, so it is not counted in Home's traffic rates.
+through `dns.direct` with real answers. Local-network traffic stays reachable
+while the exit is offline; Home counts direct private traffic, but not the
+discovery traffic that bypasses the TUN.
 Split rules remain saved while hidden in Global. Connection preflight checks node availability for
 the default gateway, explicit final exit and nonempty rule groups. Other retained
 endpoints with an identity guard must authenticate to their configured Tailnet,

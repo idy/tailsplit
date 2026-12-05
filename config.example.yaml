@@ -94,11 +94,12 @@ rules:
   # Use "-" for an explicitly unset selection. The desktop asks you to choose
   # and confirm when turning on; it never automatically picks a replacement.
   global_exit: main
-  # Global only. Local network, link-local and multicast destinations bypass
-  # the exit and use the physical interface; names under lan, home.arpa,
-  # local, localdomain and internal resolve through dns.direct. Tailnet
-  # addresses still use global_exit, and Internet traffic is still blocked
-  # when that exit is offline. Split mode always sends these directly.
+  # Global only. Private, link-local and multicast destinations bypass the
+  # exit and use the physical interface; names under lan, home.arpa, local,
+  # localdomain and internal resolve through dns.direct. Tailnet addresses and
+  # tailscale.domains names still use global_exit, and Internet traffic is
+  # still blocked when that exit is offline. Split mode always sends private
+  # destinations directly.
   global_lan_direct: false
   # Download when the source cache is missing in state_dir; reuse it offline.
   # Update explicitly with: tailsplit rules refresh -c config.yaml

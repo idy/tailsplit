@@ -417,8 +417,9 @@ func compileWithOptions(ctx context.Context, config Config, options compileOptio
 		}, "outbound", defaultTag))
 	}
 	if lanDirect {
-		// The TUN already excludes these prefixes. These rules cover the local
-		// proxy listener and reverse-mapped answers for local names.
+		// As in Split, Tailnet suffixes and CIDRs above win first: a
+		// tailscale.domains name answering with a private address stays on the
+		// exit. Remaining local names and private destinations go direct.
 		routes = append(routes,
 			withAction(object{"domain_suffix": lanDirectSuffixes}, "outbound", "direct"),
 			withAction(object{"ip_cidr": prefixStrings(lanDirectPrefixes())}, "outbound", "direct"),
@@ -541,9 +542,8 @@ func compileWithOptions(ctx context.Context, config Config, options compileOptio
 		tun["dns_mode"] = "disabled"
 	}
 	if lanDirect && config.TUN.Enabled {
-		// The OS sends local-network traffic, including ICMP, broadcast and
-		// multicast discovery, straight to the physical interface.
-		tun["route_exclude_address"] = prefixStrings(lanDirectPrefixes())
+		// Link-local, broadcast and multicast discovery bypass the TUN.
+		tun["route_exclude_address"] = lanBypassPrefixes
 	}
 	if config.TUN.Name != "" {
 		tun["interface_name"] = config.TUN.Name

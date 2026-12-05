@@ -400,8 +400,9 @@ Existing configuration files and legacy omitted-field semantics are preserved.
 `rules.mode: global` sends all captured traffic through `rules.global_exit` and
 requires `tun.enabled: true`. Set `rules.global_lan_direct: true` to keep local
 networks reachable in Global mode: private, link-local, multicast and broadcast
-destinations bypass the TUN, and local names such as `nas.lan` resolve through
-`dns.direct`. Tailnet addresses still use the exit, and Internet traffic is still
+destinations go directly, and local names such as `nas.lan` resolve through
+`dns.direct`. Tailnet addresses and `tailscale.domains` names still use the exit,
+even when they answer with private addresses, and Internet traffic is still
 blocked when the exit is offline. Split mode always sends private destinations
 directly and ignores this field.
 

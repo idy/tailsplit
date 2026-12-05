@@ -132,8 +132,19 @@ func TestGlobalLANDirectKeepsLocalNetworkOffTheExit(t *testing.T) {
 		}
 	}
 	excluded, _ := json.Marshal(tun["route_exclude_address"])
-	if wanted, _ := json.Marshal(want); string(excluded) != string(wanted) {
+	if wanted, _ := json.Marshal(lanBypassPrefixes); string(excluded) != string(wanted) {
 		t.Fatalf("TUN excludes %s, want %s", excluded, wanted)
+	}
+	// Private unicast must stay in the TUN so a tailscale.domains answer in a
+	// private range is still routed by its Tailnet domain rule.
+	for _, text := range lanBypassPrefixes {
+		prefix := netip.MustParsePrefix(text)
+		for _, kept := range []string{"10.0.0.5", "172.16.0.1", "192.168.1.1", "fd12::1", "100.64.0.1",
+			"fd7a:115c:a1e0::5", "172.31.255.2", "fd74:6169:6c73::2"} {
+			if prefix.Contains(netip.MustParseAddr(kept)) {
+				t.Fatalf("%s bypasses the TUN through %s", kept, prefix)
+			}
+		}
 	}
 
 	rules := route["rules"].([]any)

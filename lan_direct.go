@@ -6,9 +6,9 @@ import (
 	"strconv"
 )
 
-// Global's local-network exception (rules.global_lan_direct) keeps these
-// destinations on the physical interface. Tailnet and TailSplit's own TUN
-// prefixes are carved out so they always stay inside the selected exit's path.
+// Global's local-network exception (rules.global_lan_direct) routes these
+// destinations directly. Tailnet and TailSplit's own TUN prefixes are carved
+// out so they always stay inside the selected exit's path.
 var (
 	lanDirectRanges = []netip.Prefix{
 		netip.MustParsePrefix("10.0.0.0/8"),
@@ -26,6 +26,13 @@ var (
 		netip.MustParsePrefix("fd7a:115c:a1e0::/48"),
 		tunIPv4.Masked(),
 		tunIPv6.Masked(),
+	}
+	// Link-local, multicast and broadcast destinations never belong to a
+	// Tailnet service, so the OS sends them straight to the physical
+	// interface. Private unicast stays in the TUN, where Tailnet domain rules
+	// (including tailscale.domains answers in private ranges) run first.
+	lanBypassPrefixes = []string{
+		"169.254.0.0/16", "224.0.0.0/4", "255.255.255.255/32", "fe80::/10", "ff00::/8",
 	}
 	// Names that only a local network's resolver can answer. Tailnet MagicDNS
 	// and custom-domain rules precede these and keep their own owners.
