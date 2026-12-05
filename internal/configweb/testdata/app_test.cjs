@@ -74,7 +74,8 @@ async function page(snapshot = {}, native = '', localeOptions = {}, initialDocum
   const globalExit = $('#global-exit'); globalExit.dataset.field = 'rules.global_exit';
   const defaultExit = $('#default-exit'); defaultExit.dataset.field = 'rules.default_exit';
   const finalRoute = $('#final-route'); finalRoute.dataset.field = 'rules.final';
-  const fields = [level, mtu, tun, ruleSource, routingMode, globalExit, defaultExit, finalRoute];
+  const lanDirect = $('#global-lan-direct'); lanDirect.type = 'checkbox'; lanDirect.dataset.field = 'rules.global_lan_direct';
+  const fields = [level, mtu, tun, ruleSource, routingMode, globalExit, lanDirect, defaultExit, finalRoute];
   const pages = ['home', 'connection', 'logs', 'settings'].map((name) => {
     const nav = $(`[data-page="${name}"]`); nav.dataset.page = name; return nav;
   });
@@ -1362,6 +1363,35 @@ test('routing mode is a settings draft, hides split controls, and saves with the
   assert.equal(app.$('#global-exit-row').hidden, true);
   assert.equal(app.$('#route-groups').children.length, 1, 'switching modes preserves saved rule groups');
   assert.equal(app.$('#add-route').disabled, false);
+});
+
+test('local network direct is a Global-only toggle saved as rules.global_lan_direct', async () => {
+  const initial = multiExitDocument('100.101.0.11');
+  initial.values.rules = { mode: 'global', global_exit: 'office' };
+  initial.values.tun = { ...initial.values.tun, enabled: true };
+  const app = await page(officeSnapshot(), '', {}, initial);
+  await app.$('[data-page="settings"]').emit('click');
+  await app.$('[data-section="routing"]').emit('click');
+  assert.equal(app.$('#global-lan-direct-row').hidden, false);
+  assert.equal(app.$('#global-lan-direct').checked, false, 'omitted option defaults to off');
+  assert.equal(app.$('#global-lan-direct').disabled, false);
+  let previewed;
+  app.override = request => {
+    if (request.path === '/api/preview') {
+      previewed = request.data.changes;
+      return response({ ...initial, yaml: initial.yaml + '\nrules:\n  mode: global\n  global_exit: office\n  global_lan_direct: true\n',
+        values: { ...initial.values, rules: { ...initial.values.rules, global_lan_direct: true } } });
+    }
+    return undefined;
+  };
+  app.$('#global-lan-direct').checked = true;
+  await app.$('#global-lan-direct').emit('input');
+  await app.flushTimers();
+  assert.deepEqual(previewed, { 'rules.global_lan_direct': true });
+  assert.equal(app.$('#save-state').classList.contains('dirty'), true);
+  await app.$('[data-routing-mode="split"]').emit('click');
+  assert.equal(app.$('#global-lan-direct-row').hidden, true, 'Split always sends local networks directly');
+  assert.equal(app.$('#global-lan-direct').disabled, true);
 });
 
 test('settings drafts block quick apply without being saved or replaced', async () => {
@@ -5045,6 +5075,10 @@ test('home fans out saved destinations and only marks confirmed routes as in eff
 
   const global = await page(officeSnapshot(), '', { page: 'home' }, documentWith({ ...split, mode: 'global' }));
   assert.deepEqual(summary(global), [['exit', 'Office', '全部接管流量']], 'Global suppresses Direct');
+  const lan = await page(officeSnapshot(), '', { page: 'home' }, documentWith({ ...split, mode: 'global', global_lan_direct: true }));
+  assert.deepEqual(summary(lan), [['direct', '直连', '局域网'], ['exit', 'Office', '全部接管流量']], 'Global shows only its local-network exception');
+  const splitLAN = await page(officeSnapshot(), '', { page: 'home' }, documentWith({ ...split, global_lan_direct: true }));
+  assert.deepEqual(summary(splitLAN), summary(idle), 'the Global-only option does not change the Split map');
 });
 
 test('home derives per-route rates from real byte deltas and retains destination controls', async () => {

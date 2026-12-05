@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.12
+
+- Add **Local network direct** to Global mode (`rules.global_lan_direct`, off
+  by default). When on, private, link-local, multicast and broadcast
+  destinations bypass the exit and use the physical interface, and local names
+  such as `nas.lan` and private reverse lookups resolve through the physical
+  network's DNS. Tailnet addresses and `tailscale.domains` names still use the
+  Global exit, even when they answer with private addresses, and Internet
+  traffic is still blocked when that exit is offline. Home shows a Local
+  network branch while the switch is on.
+
 ## 0.9.11
 
 - Recover the macOS network service when a stopped or disconnected session
