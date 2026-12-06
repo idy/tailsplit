@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.13
+
+- Report when this device's sign-in expires. Status events carry
+  `key_expiry`, the node key's expiry in Unix seconds, and leave it out once an
+  admin disables key expiry for the device in the Tailscale admin console. The
+  Gizlet OS service uses it to show the code for turning expiry off.
+
 ## 0.9.12
 
 - Add **Local network direct** to Global mode (`rules.global_lan_direct`, off

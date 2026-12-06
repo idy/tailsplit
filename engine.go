@@ -267,6 +267,10 @@ type Status struct {
 	Hostname       string     `json:"hostname,omitempty"`
 	ExitNodes      []ExitNode `json:"exit_nodes"`
 	PingAvailable  bool       `json:"ping_available"`
+	// KeyExpiry is when this device's node key expires, in Unix seconds. Zero
+	// means it never expires: an admin disabled key expiry for the device, or it
+	// is not signed in.
+	KeyExpiry int64 `json:"key_expiry,omitempty"`
 }
 
 // ExitNode is the bounded, credential-free metadata used by the local picker.
@@ -353,6 +357,7 @@ func connectionStatus(current *adapter.TailscaleEndpointStatus, configuredExit s
 	}
 	if current.Self != nil {
 		status.Hostname = current.Self.HostName
+		status.KeyExpiry = current.Self.KeyExpiry
 	}
 	if current.ExitNode != nil {
 		status.ExitNode = current.ExitNode.HostName
