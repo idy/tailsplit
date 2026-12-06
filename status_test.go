@@ -37,6 +37,31 @@ func TestStatusDistinguishesMissingExitFromOfflineExit(t *testing.T) {
 	}
 }
 
+func TestStatusReportsThisDeviceKeyExpiry(t *testing.T) {
+	current := &adapter.TailscaleEndpointStatus{
+		BackendState: "Running",
+		Self:         &adapter.TailscalePeer{HostName: "tailsplit-gizlet-a1b2", KeyExpiry: 1812153600},
+	}
+	status := connectionStatus(current, "")
+	if status.KeyExpiry != 1812153600 || status.Hostname != "tailsplit-gizlet-a1b2" {
+		t.Fatalf("this device's key expiry was not reported: %+v", status)
+	}
+	data, err := json.Marshal(status)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(data, &decoded); err != nil || decoded["key_expiry"] != float64(1812153600) {
+		t.Fatalf("key_expiry missing from the event: %s", data)
+	}
+	// An admin disabled key expiry: tailscaled reports no expiry time.
+	current.Self.KeyExpiry = 0
+	data, _ = json.Marshal(connectionStatus(current, ""))
+	if decoded = nil; json.Unmarshal(data, &decoded) != nil || decoded["key_expiry"] != nil {
+		t.Fatalf("a device without key expiry reported one: %s", data)
+	}
+}
+
 func TestExitPickerListsOnlyApprovedExitsAndTracksExpiry(t *testing.T) {
 	status := connectionStatus(&adapter.TailscaleEndpointStatus{
 		BackendState: "Running",
