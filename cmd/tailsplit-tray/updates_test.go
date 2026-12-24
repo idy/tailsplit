@@ -564,3 +564,49 @@ func TestDesktopUpdatePreservesUpdaterActivity(t *testing.T) {
 		}
 	}
 }
+
+func TestDesktopUpdateRecordsFailuresWithoutLoggingCancellation(t *testing.T) {
+	recorded := make(chan error, 1)
+	failure := errors.New("cleanup is still in progress")
+	f := &updateFixture{state: appupdate.State{Available: true, LatestVersion: "0.9.14"}}
+	f.download = func(context.Context) (appupdate.Package, error) { return appupdate.Package{Version: "0.9.14"}, nil }
+	d := &desktopUpdates{
+		ctx: context.Background(), updater: f,
+		confirm: func(string) bool { return true },
+		install: func(appupdate.Package) error { return failure },
+		onError: func(err error) { recorded <- err },
+	}
+	if err := d.action(context.Background(), "install"); err != nil {
+		t.Fatal(err)
+	}
+	waitDesktopUpdate(t, d)
+	select {
+	case err := <-recorded:
+		if !errors.Is(err, failure) {
+			t.Fatalf("unexpected recorded error: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("update failure was not recorded")
+	}
+
+	canceledCtx, cancel := context.WithCancel(context.Background())
+	canceledRecorded := make(chan error, 1)
+	canceledUpdates := &desktopUpdates{
+		ctx: canceledCtx, updater: f,
+		confirm: func(string) bool { return true },
+		install: func(appupdate.Package) error {
+			cancel()
+			return context.Canceled
+		},
+		onError: func(err error) { canceledRecorded <- err },
+	}
+	if err := canceledUpdates.action(context.Background(), "install"); err != nil {
+		t.Fatal(err)
+	}
+	waitDesktopUpdate(t, canceledUpdates)
+	select {
+	case err := <-canceledRecorded:
+		t.Fatalf("canceled update unexpectedly logged error: %v", err)
+	default:
+	}
+}

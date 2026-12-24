@@ -62,6 +62,9 @@ stage=$(/usr/bin/mktemp -d "$(/usr/bin/dirname "$target")/.tailsplit-update.XXXX
 # proceed only after it has closed its controller, then exits normally.
 count=0
 while /bin/kill -0 "$parent_pid" 2>/dev/null; do
+    if [ -f "$work/abort" ] || [ ! -d "$work" ]; then
+        exit 1
+    fi
     count=$((count + 1))
     [ "$count" -lt 90 ] || exit 1
     /bin/sleep 1

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.14
+
+- Fix an embedded Tailscale netstack shutdown deadlock that could hang session
+  teardown on macOS and other platforms when closing a long-running engine with
+  a full outbound packet queue (`github.com/sagernet/tailscale` `c303525bc0f0`).
+- Fix desktop update recovery so a failed shutdown or commit during
+  **Update & Restart** rolls back controller closure and keeps logging open,
+  allowing retries and normal reconnection instead of failing every subsequent
+  attempt with a canceled error.
+- Signal the macOS update worker to abort and remove staged bundles immediately
+  when shutdown fails before handoff, instead of waiting out the 90-second exit
+  timeout, and record update failures in the desktop log.
+
 ## 0.9.13
 
 - Report when this device's sign-in expires. Status events carry

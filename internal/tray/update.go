@@ -50,15 +50,31 @@ func (c *Controller) CloseForUpdate(expectedRevision string, commit func(reconne
 	}
 	shutdown := &updateShutdown{reconnect: reconnect}
 	c.updateShutdown = shutdown
-	// Seal start admission under the same lock as the sample. Close performs the
+	// Seal start admission under the same lock as the sample. Stop performs the
 	// existing cleanup without retaining this lock, so cancellation can join it.
+	// Defer final Close (which closes the log and seals sync.Once) until commit
+	// succeeds, so a stop timeout or commit failure leaves the controller usable.
 	c.closed = true
 	c.mu.Unlock()
-	if err := c.Close(); err != nil {
+	if err := c.Stop(); err != nil {
+		c.mu.Lock()
+		if c.updateShutdown == shutdown {
+			c.updateShutdown = nil
+		}
+		if !c.permanentClose {
+			c.closed = false
+		}
+		c.mu.Unlock()
 		return err
 	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
+	if c.permanentClose {
+		if c.updateShutdown == shutdown {
+			c.updateShutdown = nil
+		}
+		c.mu.Unlock()
+		return ErrOperationCanceled
+	}
 	if shutdown.reconnect {
 		policy, err := readUpdatePolicy(c.options.ConfigPath)
 		if err != nil || policy.token != expectedRevision {
@@ -66,8 +82,18 @@ func (c *Controller) CloseForUpdate(expectedRevision string, commit func(reconne
 		}
 	}
 	if err := commit(shutdown.reconnect); err != nil {
+		if c.updateShutdown == shutdown {
+			c.updateShutdown = nil
+		}
+		if !c.permanentClose {
+			c.closed = false
+		}
+		c.mu.Unlock()
 		return err
 	}
 	shutdown.committed = true
+	c.permanentClose = true
+	c.mu.Unlock()
+	_ = c.Close()
 	return nil
 }

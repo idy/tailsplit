@@ -102,6 +102,7 @@ type desktopUpdates struct {
 	save    func(context.Context, bool) error
 	install func(appupdate.Package) error
 	confirm func(string) bool
+	onError func(error)
 
 	mu    sync.Mutex
 	phase desktopUpdatePhase
@@ -162,12 +163,17 @@ func (d *desktopUpdates) action(ctx context.Context, action string) error {
 		d.mu.Unlock()
 		go func() {
 			err := d.run(action)
+			record := err != nil && d.ctx.Err() == nil
 			d.mu.Lock()
-			if err != nil && d.ctx.Err() == nil {
+			if record {
 				d.err = err.Error()
 			}
 			d.phase = desktopUpdateIdle
+			onError := d.onError
 			d.mu.Unlock()
+			if record && onError != nil {
+				onError(err)
+			}
 		}()
 		return nil
 	default:
