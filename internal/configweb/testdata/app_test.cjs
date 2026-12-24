@@ -69,13 +69,14 @@ async function page(snapshot = {}, native = '', localeOptions = {}, initialDocum
   const level = $('#log-level'); nodes.set('#level', level); level.dataset.field = 'log_level';
   const mtu = $('#mtu'); mtu.dataset = { field: 'tun.mtu', kind: 'int' };
   const tun = $('#tun-enabled'); tun.type = 'checkbox'; tun.dataset.field = 'tun.enabled';
+  const bypassLan = $('#tun-bypass-lan'); bypassLan.type = 'checkbox'; bypassLan.dataset.field = 'tun.bypass_lan';
   const ruleSource = $('#rule-source'); ruleSource.dataset.field = 'rules.source';
   const routingMode = $('#routing-mode'); routingMode.dataset.field = 'rules.mode';
   const globalExit = $('#global-exit'); globalExit.dataset.field = 'rules.global_exit';
   const defaultExit = $('#default-exit'); defaultExit.dataset.field = 'rules.default_exit';
   const finalRoute = $('#final-route'); finalRoute.dataset.field = 'rules.final';
   const lanDirect = $('#global-lan-direct'); lanDirect.type = 'checkbox'; lanDirect.dataset.field = 'rules.global_lan_direct';
-  const fields = [level, mtu, tun, ruleSource, routingMode, globalExit, lanDirect, defaultExit, finalRoute];
+  const fields = [level, mtu, tun, bypassLan, ruleSource, routingMode, globalExit, lanDirect, defaultExit, finalRoute];
   const pages = ['home', 'connection', 'logs', 'settings'].map((name) => {
     const nav = $(`[data-page="${name}"]`); nav.dataset.page = name; return nav;
   });
@@ -1392,6 +1393,41 @@ test('local network direct is a Global-only toggle saved as rules.global_lan_dir
   await app.$('[data-routing-mode="split"]').emit('click');
   assert.equal(app.$('#global-lan-direct-row').hidden, true, 'Split always sends local networks directly');
   assert.equal(app.$('#global-lan-direct').disabled, true);
+});
+
+test('bypass local network defaults on in Split and is disabled in Global or proxy-only mode', async () => {
+  const initial = multiExitDocument('100.101.0.11');
+  initial.values.rules = { mode: 'split', default_exit: 'office' };
+  initial.values.tun = { enabled: true, mtu: 1400 };
+  const app = await page(officeSnapshot(), '', {}, initial);
+  await app.$('[data-page="settings"]').emit('click');
+  await app.$('[data-section="network"]').emit('click');
+  assert.equal(app.$('#tun-bypass-lan').checked, true, 'omitted tun.bypass_lan defaults to on');
+  assert.equal(app.$('#tun-bypass-lan').disabled, false);
+  assert.equal(app.$('#tun-bypass-lan-global-hint').hidden, true);
+  let previewed;
+  app.override = request => {
+    if (request.path === '/api/preview') {
+      previewed = request.data.changes;
+      return response({ ...initial, yaml: initial.yaml + '\ntun:\n  enabled: true\n  bypass_lan: false\n',
+        values: { ...initial.values, tun: { ...initial.values.tun, bypass_lan: false } } });
+    }
+    return undefined;
+  };
+  app.$('#tun-bypass-lan').checked = false;
+  await app.$('#tun-bypass-lan').emit('input');
+  await app.flushTimers();
+  assert.deepEqual(previewed, { 'tun.bypass_lan': false });
+  assert.equal(app.$('#save-state').classList.contains('dirty'), true);
+  app.$('#tun-enabled').checked = false;
+  await app.$('#tun-enabled').emit('input');
+  assert.equal(app.$('#tun-bypass-lan').disabled, true, 'proxy-only mode disables OS TUN LAN bypass');
+  app.$('#tun-enabled').checked = true;
+  await app.$('#tun-enabled').emit('input');
+  assert.equal(app.$('#tun-bypass-lan').disabled, false);
+  await app.$('[data-routing-mode="global"]').emit('click');
+  assert.equal(app.$('#tun-bypass-lan').disabled, true, 'Global mode ignores tun.bypass_lan');
+  assert.equal(app.$('#tun-bypass-lan-global-hint').hidden, false);
 });
 
 test('settings drafts block quick apply without being saved or replaced', async () => {

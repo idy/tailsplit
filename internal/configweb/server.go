@@ -449,7 +449,7 @@ var fieldTypes = map[string]string{
 	"rules.mode": "string", "rules.global_exit": "string", "rules.global_lan_direct": "bool", "rules.default_exit": "string", "rules.source": "string", "rules.gfwlist": "string", "rules.final": "string",
 	"rules.proxy_domains": "list", "rules.direct_domains": "list",
 	"rules.proxy_ips": "list", "rules.direct_ips": "list",
-	"tun.enabled": "bool", "tun.mtu": "int",
+	"tun.enabled": "bool", "tun.mtu": "int", "tun.bypass_lan": "bool",
 }
 
 func applyChanges(edit editRequest) ([]byte, error) {

@@ -403,8 +403,21 @@ networks reachable in Global mode: private, link-local, multicast and broadcast
 destinations go directly, and local names such as `nas.lan` resolve through
 `dns.direct`. Tailnet addresses and `tailscale.domains` names still use the exit,
 even when they answer with private addresses, and Internet traffic is still
-blocked when the exit is offline. Split mode always sends private destinations
-directly and ignores this field.
+blocked when the exit is offline.
+
+In Split mode with `tun.enabled: true`, `tun.bypass_lan` (enabled by default)
+adds `route_exclude_address` entries for RFC 1918 private ranges, IPv6 ULA
+(`fc00::/7`), link-local, multicast and broadcast addresses so cross-VLAN LAN
+traffic uses the OS routing table directly instead of entering the TUN and
+passing through userspace forwarding. Tailnet ranges (`100.64.0.0/10`,
+`fd7a:115c:a1e0::/48`), TailSplit's TUN prefixes (`172.31.255.0/30`,
+`fd74:6169:6c73::/126`), fake-IP pools (`198.18.0.0/15`, `2001:2::/48`), and
+any private CIDRs listed in `rules.proxy_ips` or active `rules.routes[].ips`
+stay routed into the TUN. Set `tun.bypass_lan: false` if a custom
+`tailscale.domains` hostname resolves to a private IP that is not listed in
+`proxy_ips` or `routes[].ips`. `rules.direct_ips` continues to apply inside the
+userspace router (for `proxy-in` listeners, public CIDRs, or when
+`tun.bypass_lan` is `false`). Global Kill Switch mode ignores `tun.bypass_lan`.
 
 DNS is always served inside the TUN at `172.31.255.2:53` and
 `[fd74:6169:6c73::2]:53`, including when `tun.enabled: false`. The switch only

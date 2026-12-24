@@ -541,9 +541,26 @@ func compileWithOptions(ctx context.Context, config Config, options compileOptio
 		}
 		tun["dns_mode"] = "disabled"
 	}
-	if lanDirect && config.TUN.Enabled {
-		// Link-local, broadcast and multicast discovery bypass the TUN.
-		tun["route_exclude_address"] = lanBypassPrefixes
+	if global {
+		if lanDirect && config.TUN.Enabled {
+			// Link-local, broadcast and multicast discovery bypass the TUN.
+			tun["route_exclude_address"] = lanBypassPrefixes
+		}
+	} else if config.TUN.Enabled && config.TUN.BypassLANEnabled() {
+		// Bypass local/private networks at the OS routing level in Split mode
+		// so cross-VLAN LAN traffic skips the userspace TUN hop. Carve out
+		// Tailnet, TailSplit's own TUN prefixes, and any private CIDRs targeted
+		// by proxy_ips or active route groups.
+		var holes []netip.Prefix
+		for _, raw := range config.Rules.ProxyIPs {
+			holes = append(holes, netip.MustParsePrefix(raw))
+		}
+		for _, route := range routeGroups {
+			for _, raw := range route.IPs {
+				holes = append(holes, netip.MustParsePrefix(raw))
+			}
+		}
+		tun["route_exclude_address"] = prefixStrings(lanDirectPrefixes(holes...))
 	}
 	if config.TUN.Name != "" {
 		tun["interface_name"] = config.TUN.Name

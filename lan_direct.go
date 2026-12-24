@@ -48,10 +48,14 @@ func lanReverseZones() []string {
 	return append(zones, "168.192.in-addr.arpa", "254.169.in-addr.arpa")
 }
 
-// lanDirectPrefixes returns the sorted, non-overlapping local-network set.
-func lanDirectPrefixes() []netip.Prefix {
+// lanDirectPrefixes returns the sorted, non-overlapping local-network set,
+// carving out Tailnet, TailSplit's TUN prefixes, and any extraHoles.
+func lanDirectPrefixes(extraHoles ...netip.Prefix) []netip.Prefix {
 	result := slices.Clone(lanDirectRanges)
-	for _, hole := range lanDirectHoles {
+	holes := make([]netip.Prefix, 0, len(lanDirectHoles)+len(extraHoles))
+	holes = append(holes, lanDirectHoles...)
+	holes = append(holes, extraHoles...)
+	for _, hole := range holes {
 		var next []netip.Prefix
 		for _, prefix := range result {
 			next = append(next, subtractPrefix(prefix, hole)...)

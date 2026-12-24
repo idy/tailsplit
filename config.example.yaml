@@ -98,8 +98,8 @@ rules:
   # exit and use the physical interface; names under lan, home.arpa, local,
   # localdomain and internal resolve through dns.direct. Tailnet addresses and
   # tailscale.domains names still use global_exit, and Internet traffic is
-  # still blocked when that exit is offline. Split mode always sends private
-  # destinations directly.
+  # still blocked when that exit is offline. Split mode uses tun.bypass_lan
+  # and always routes private destinations directly.
   global_lan_direct: false
   # Download when the source cache is missing in state_dir; reuse it offline.
   # Update explicitly with: tailsplit rules refresh -c config.yaml
@@ -135,3 +135,11 @@ rules:
 tun:
   enabled: true
   mtu: 1400
+  # Split mode only: exclude private, link-local, multicast and broadcast
+  # ranges from OS TUN routes (carving out Tailnet, TUN and proxy/route-group
+  # CIDRs) so cross-VLAN LAN traffic skips the userspace TUN hop. Set false if
+  # a custom tailscale.domains hostname resolves to a private IP not listed in
+  # proxy_ips or routes[].ips. Ignored in Global mode (use
+  # rules.global_lan_direct). rules.direct_ips still applies in userspace
+  # (explicit proxy-in listeners, public CIDRs, or when bypass_lan is false).
+  bypass_lan: true
