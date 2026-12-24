@@ -58,7 +58,7 @@
     'dns.fake_ip': true, 'dns.magic_domains': [], 'rules.mode': 'split',
     'rules.final': 'direct', 'rules.source': '', 'rules.proxy_domains': [],
     'rules.direct_domains': [], 'rules.proxy_ips': [], 'rules.direct_ips': [],
-    'tun.enabled': false, 'tun.mtu': 1400, 'app.connect_on_start': false,
+    'tun.enabled': false, 'tun.mtu': 1400, 'tun.bypass_lan': true, 'app.connect_on_start': false,
     'tailscale.name': '', exits: [], 'rules.routes': [], 'rules.global_exit': 'main', 'rules.default_exit': 'main',
     'rules.global_lan_direct': false,
   };
@@ -319,6 +319,9 @@
     const global = mode === 'global';
     $('#global-hint').hidden = !global;
     $('#tun-enabled').disabled = global || isLocked();
+    const tunEnabled = $('#tun-enabled').checked;
+    $('#tun-bypass-lan-global-hint').hidden = !global;
+    $('#tun-bypass-lan').disabled = global || !tunEnabled || isLocked();
     $('#global-exit-row').hidden = !global;
     $('#global-rules-note').hidden = !global;
     const hasExits = configuredExits(state.values).length > 0;

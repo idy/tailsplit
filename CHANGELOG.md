@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.15
+
+- Bypass local and private networks at the OS routing level in Split mode
+  (`tun.bypass_lan`, enabled by default) using sing-box `route_exclude_address`,
+  so cross-VLAN LAN traffic skips the userspace TUN hop. Tailnet ranges
+  (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`), TailSplit's TUN prefixes
+  (`172.31.255.0/30`, `fd74:6169:6c73::/126`), fake-IP pools, and any private
+  CIDRs listed in `rules.proxy_ips` or active `rules.routes[].ips` remain routed
+  into the TUN. Global Kill Switch mode ignores `tun.bypass_lan` and keeps its
+  strict `rules.global_lan_direct` semantics.
+- Add the **Bypass local network** switch under **Settings › Network**.
+
 ## 0.9.14
 
 - Fix an embedded Tailscale netstack shutdown deadlock that could hang session

@@ -174,7 +174,7 @@ func TestDesktopDefaultsMatchRequestedPreferencesWithoutDeviceIdentity(t *testin
 		t.Fatal("desktop defaults must not ship a saved device or gateway")
 	}
 	if defaults.DNS.DirectIPv6 == nil || *defaults.DNS.DirectIPv6 || !defaults.fakeIP() ||
-		!defaults.TUN.Enabled || defaults.TUN.MTU != 1400 || !defaults.App.ConnectOnStart ||
+		!defaults.TUN.Enabled || defaults.TUN.MTU != 1400 || !defaults.TUN.BypassLANEnabled() || !defaults.App.ConnectOnStart ||
 		!defaults.App.UpdatesEnabled() || defaults.Rules.Mode != RoutingSplit || defaults.Rules.Final != "direct" || defaults.Rules.GFWList != "builtin" {
 		t.Fatalf("unexpected fresh preferences: %+v", defaults)
 	}
@@ -196,7 +196,7 @@ func TestDesktopDefaultsMatchRequestedPreferencesWithoutDeviceIdentity(t *testin
 		t.Fatalf("CLI and desktop portable defaults drifted:\nCLI: %+v\ndesktop: %+v", example, defaults)
 	}
 	legacy, err := loadTestConfig(t, "version: 1\n")
-	if err != nil || legacy.DNS.DirectIPv6 != nil || legacy.TUN.Enabled || legacy.App.ConnectOnStart {
+	if err != nil || legacy.DNS.DirectIPv6 != nil || legacy.TUN.Enabled || legacy.TUN.BypassLAN != nil || !legacy.TUN.BypassLANEnabled() || legacy.App.ConnectOnStart {
 		t.Fatal("new template preferences changed legacy omitted-field behavior", err)
 	}
 }

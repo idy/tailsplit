@@ -58,6 +58,11 @@
     '全局出口': 'Global exit',
     '所有接管的流量只使用这一个出口。': 'All captured traffic uses this one exit.',
     '局域网直连': 'Local network direct',
+    '绕过局域网': 'Bypass local network',
+    '分流模式下让私网、链路本地和组播流量直接走系统路由，不进入 TUN。Tailnet、FakeIP 和代理 CIDR 或规则组中指定的私网段仍会经过 TUN。':
+      'In Split mode, send private, link-local and multicast traffic straight through OS routes instead of the TUN. Tailnet, FakeIP and private ranges listed in proxy CIDRs or route groups still use the TUN.',
+    '全局模式忽略此项，请使用“分流规则 › 局域网直连”。':
+      'Ignored in Global mode. Use Routing rules › Local network direct instead.',
     '局域网、链路本地和组播地址，以及 .lan、.local 等本地主机名不经出口，直接访问。出口离线时局域网仍可用。':
       'Local, link-local and multicast addresses and local names such as .lan and .local skip the exit. The local network stays reachable when the exit is offline.',
     '局域网': 'Local network',

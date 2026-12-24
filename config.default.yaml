@@ -43,3 +43,6 @@ rules:
 tun:
   enabled: true
   mtu: 1400
+  # Split mode only: exclude private, link-local, multicast and broadcast
+  # ranges from TUN routes (carving out Tailnet, TUN and proxy/route-group CIDRs).
+  bypass_lan: true

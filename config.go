@@ -205,6 +205,14 @@ type TUNConfig struct {
 	Enabled bool   `yaml:"enabled"`
 	Name    string `yaml:"name"`
 	MTU     uint32 `yaml:"mtu"`
+	// BypassLAN keeps local/private networks off the TUN in Split mode so
+	// cross-VLAN LAN traffic uses OS routes directly. Nil defaults to true.
+	// Global Kill Switch mode ignores this and follows rules.global_lan_direct.
+	BypassLAN *bool `yaml:"bypass_lan,omitempty"`
+}
+
+func (c TUNConfig) BypassLANEnabled() bool {
+	return c.BypassLAN == nil || *c.BypassLAN
 }
 
 var (

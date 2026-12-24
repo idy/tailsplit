@@ -194,6 +194,13 @@ new additional profile and leaves both traffic exit selections unset until confi
 
 **Application proxy** lets individual applications use the local HTTP/SOCKS
 listeners. **System routing** captures system traffic when `tun.enabled` is set.
+In Split mode, **Bypass local network** (`tun.bypass_lan`, enabled by default)
+excludes private, link-local, multicast and broadcast ranges from OS TUN routes
+while keeping Tailnet, TailSplit TUN, FakeIP and any private CIDRs in
+`rules.proxy_ips` or active `rules.routes[].ips` inside the TUN. `rules.direct_ips`
+still applies inside the userspace router (for explicit proxy listeners, public
+CIDRs, or when `tun.bypass_lan` is off). Global mode ignores `tun.bypass_lan`
+and follows **Local network direct** (`rules.global_lan_direct`).
 Both modes create a DNS TUN and require the privileged network service:
 Windows Setup installs it; macOS requests administrator approval when an explicit
 Add exit, Sign in or connection needs to install or update the bundled service.

@@ -234,7 +234,7 @@ func TestInvalidEditsNeverApplyAndBrokenYAMLRemainsReadable(t *testing.T) {
 		}
 	}
 	for _, changes := range []map[string]any{
-		{"unlisted.field": "x"}, {"dns.listen": "127.0.0.1:15353"}, {"dns.fake_ip": "true"}, {"tun.mtu": 1400.5}, {"log_level": nil},
+		{"unlisted.field": "x"}, {"dns.listen": "127.0.0.1:15353"}, {"dns.fake_ip": "true"}, {"tun.bypass_lan": "true"}, {"tun.mtu": 1400.5}, {"log_level": nil},
 	} {
 		status, _ := request(t, server, "POST", "/api/preview", map[string]any{"yaml": fixtureConfig, "changes": changes}, nil)
 		if status != 400 {
