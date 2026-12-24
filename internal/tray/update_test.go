@@ -344,4 +344,123 @@ func TestCloseForUpdateCommitErrorDoesNotAcknowledgeRestart(t *testing.T) {
 	if err := c.CancelWithNotify("", "connection", func([]string) { notified = true }); err != nil || !notified {
 		t.Fatal("failed commit was treated as an irrevocable restart", err, notified)
 	}
+	// A failed commit must roll back controller closure so retrying the update succeeds.
+	committed := false
+	if err := c.CloseForUpdate("", func(reconnect bool) error {
+		if reconnect {
+			return errors.New("idle retry unexpectedly requested reconnect")
+		}
+		committed = true
+		return nil
+	}); err != nil || !committed {
+		t.Fatal("retrying CloseForUpdate after commit failure was blocked:", err, committed)
+	}
+}
+
+func TestCloseForUpdateStopTimeoutAllowsRetryAndRecovery(t *testing.T) {
+	c, listener := cancellationBarrierController(t, false)
+	c.mu.Lock()
+	c.stopWait = 80 * time.Millisecond
+	c.mu.Unlock()
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	helper := acceptCancellationBarrier(t, listener, "running")
+	release := sync.OnceFunc(func() { _, _ = helper.Write([]byte{1}) })
+	t.Cleanup(release)
+	before := waitState(t, c, "running")
+
+	called := false
+	err := c.CloseForUpdate(before.ActiveRevision, func(bool) error {
+		called = true
+		return nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "cleanup is still in progress") || called {
+		t.Fatalf("expected stop timeout without commit: err=%v called=%v", err, called)
+	}
+	c.mu.Lock()
+	poisoned := c.closed || c.permanentClose || c.updateShutdown != nil
+	c.mu.Unlock()
+	if poisoned {
+		t.Fatal("timed-out update shutdown left the controller permanently closed")
+	}
+
+	// Once the stuck helper finishes stopping, normal operation and update retries work.
+	release()
+	waitState(t, c, "stopped")
+	c.RecordDesktopEvent("after failed update retry")
+	if data, readErr := os.ReadFile(c.options.LogPath); readErr != nil || !strings.Contains(string(data), "after failed update retry") {
+		t.Fatalf("log file was closed by failed update shutdown: err=%v", readErr)
+	}
+
+	c.mu.Lock()
+	c.stopWait = 5 * time.Second
+	c.mu.Unlock()
+	if err := c.Start(); err != nil {
+		t.Fatal("controller could not reconnect after failed update shutdown:", err)
+	}
+	helper2 := acceptCancellationBarrier(t, listener, "running")
+	release2 := sync.OnceFunc(func() { _, _ = helper2.Write([]byte{1}) })
+	t.Cleanup(release2)
+	second := waitState(t, c, "running")
+	result := make(chan error, 1)
+	reconnect := false
+	go func() {
+		result <- c.CloseForUpdate(second.ActiveRevision, func(value bool) error {
+			reconnect = value
+			return nil
+		})
+	}()
+	waitCancellationPhase(t, helper2, "stopping")
+	release2()
+	if err := cancellationResult(t, result); err != nil || !reconnect {
+		t.Fatalf("update retry did not succeed cleanly: err=%v reconnect=%v", err, reconnect)
+	}
+}
+
+func TestCloseForUpdateConcurrentCloseRejectsCommit(t *testing.T) {
+	c, listener := cancellationBarrierController(t, false)
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	helper := acceptCancellationBarrier(t, listener, "running")
+	release := sync.OnceFunc(func() { _, _ = helper.Write([]byte{1}) })
+	t.Cleanup(release)
+	before := waitState(t, c, "running")
+
+	called := false
+	updateDone := make(chan error, 1)
+	go func() {
+		updateDone <- c.CloseForUpdate(before.ActiveRevision, func(bool) error {
+			called = true
+			return nil
+		})
+	}()
+	waitCancellationPhase(t, helper, "stopping")
+
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- c.Close() }()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		c.mu.Lock()
+		permanent := c.permanentClose
+		c.mu.Unlock()
+		if permanent {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	release()
+	if err := cancellationResult(t, closeDone); err != nil {
+		t.Fatal("explicit Close failed:", err)
+	}
+	if err := cancellationResult(t, updateDone); !errors.Is(err, ErrOperationCanceled) || called {
+		t.Fatalf("concurrent explicit Close allowed update commit: err=%v called=%v", err, called)
+	}
+	c.mu.Lock()
+	stillClosed := c.closed && c.permanentClose && c.updateShutdown == nil
+	c.mu.Unlock()
+	if !stillClosed {
+		t.Fatal("controller did not remain closed after explicit Close")
+	}
 }

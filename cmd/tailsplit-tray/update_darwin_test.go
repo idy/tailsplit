@@ -179,3 +179,91 @@ func TestDarwinUpdateRequiresInstalledApp(t *testing.T) {
 		}
 	}
 }
+
+func TestDarwinUpdateWorkerAbortsPromptlyWhileParentAlive(t *testing.T) {
+	root := t.TempDir()
+	work := filepath.Join(root, "private download")
+	target := filepath.Join(root, "Applications", "TailSplit.app")
+	source := filepath.Join(work, "extracted", "TailSplit.app")
+	for _, app := range []string{target, source} {
+		if err := os.MkdirAll(filepath.Join(app, "Contents"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		plist := `<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>im.lbv.tailsplit</string><key>CFBundleShortVersionString</key><string>0.6.3</string></dict></plist>`
+		if err := os.WriteFile(filepath.Join(app, "Contents", "Info.plist"), []byte(plist), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(target, "version"), []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "version"), []byte("new"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	launchLog := filepath.Join(root, "launch.log")
+	launcher := filepath.Join(root, "open-app")
+	if err := os.WriteFile(launcher, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" >> "+shellQuote(launchLog)+"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	codesign := filepath.Join(root, "codesign")
+	if err := os.WriteFile(codesign, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// Keep the real 1-second sleep: abort must finish in seconds rather than
+	// waiting out the 90-second parent-exit timeout.
+	script := strings.NewReplacer("/usr/bin/codesign", shellQuote(codesign), "/usr/sbin/spctl", "/usr/bin/true", "/usr/bin/open", shellQuote(launcher), "$(/usr/bin/id -u)", "501").Replace(darwinUpdateScript)
+	parent := exec.Command("/bin/sleep", "30")
+	if err := parent.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = parent.Process.Kill(); _ = parent.Wait() })
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", script, "fixture", work, target, strconv.Itoa(parent.Process.Pid), "501", "config.yaml", "logs/tailsplit.log", "fixture-requirement", "0.6.3")
+	var output bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &output, &output
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	deadline := time.Now().Add(5 * time.Second)
+	ready := false
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(filepath.Join(work, "ready")); err == nil {
+			ready = true
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if !ready {
+		_ = cmd.Process.Kill()
+		<-done
+		t.Fatalf("worker did not reach ready: %s", output.String())
+	}
+	if err := os.WriteFile(filepath.Join(work, "abort"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("aborted worker exited with success")
+		}
+	case <-time.After(5 * time.Second):
+		_ = cmd.Process.Kill()
+		<-done
+		t.Fatal("aborted worker did not exit promptly while parent remained alive")
+	}
+	if value, err := os.ReadFile(filepath.Join(target, "version")); err != nil || string(value) != "old" {
+		t.Fatalf("aborted worker modified target app: %s %v", value, err)
+	}
+	if _, err := os.Stat(work); !os.IsNotExist(err) {
+		t.Fatal("aborted worker left download directory behind")
+	}
+	if stages, _ := filepath.Glob(filepath.Join(filepath.Dir(target), ".tailsplit-update.*")); len(stages) != 0 {
+		t.Fatal("aborted worker left staging directories behind:", stages)
+	}
+	if _, err := os.Stat(launchLog); !os.IsNotExist(err) {
+		t.Fatal("aborted worker unexpectedly relaunched app")
+	}
+}

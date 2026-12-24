@@ -233,6 +233,9 @@ func runWindowsDesktop() (runErr error) {
 			}
 			return launchWindowsUpdate(update, revision, *config, *logPath)
 		})
+	app.updates.onError = func(err error) {
+		controller.RecordDesktopEvent("App update failed: " + err.Error())
+	}
 	var showConfiguration func()
 	cancelConnection := app.loginCancellations.callback(controller)
 	page, err := configweb.Start(configweb.Options{

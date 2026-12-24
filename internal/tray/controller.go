@@ -127,26 +127,27 @@ func (c *Controller) reset(snapshot Snapshot) {
 // Controller owns only its bundled helper process, never a system sing-box or
 // Tailscale daemon. The UI starts it explicitly or through an opt-in preference.
 type Controller struct {
-	mu            sync.Mutex
-	options       Options
-	snapshot      Snapshot
-	command       *exec.Cmd
-	input         io.WriteCloser
-	done          chan struct{}
-	stopping      bool
-	loggingOut    bool
-	reconfiguring bool
-	closed        bool
-	log           *rotatingLog
-	close         sync.Once
-	closeErr      error
-	stopWait      time.Duration
-	pingCancel    context.CancelFunc
-	pingDone      chan struct{}
-	trafficExit   string // Selected traffic device for this running session.
-	pendingAdd    *pendingExitAddition
-	preparation   *servicePreparation
-	action        *operationAction
+	mu             sync.Mutex
+	options        Options
+	snapshot       Snapshot
+	command        *exec.Cmd
+	input          io.WriteCloser
+	done           chan struct{}
+	stopping       bool
+	loggingOut     bool
+	reconfiguring  bool
+	closed         bool
+	permanentClose bool
+	log            *rotatingLog
+	close          sync.Once
+	closeErr       error
+	stopWait       time.Duration
+	pingCancel     context.CancelFunc
+	pingDone       chan struct{}
+	trafficExit    string // Selected traffic device for this running session.
+	pendingAdd     *pendingExitAddition
+	preparation    *servicePreparation
+	action         *operationAction
 
 	activeRevision      string            // Source document held by the current traffic helper.
 	connectRequest      string            // Unconsumed native intent, independent of status restores.
@@ -926,6 +927,7 @@ func (c *Controller) Close() error {
 	c.close.Do(func() {
 		c.mu.Lock()
 		c.closed = true
+		c.permanentClose = true
 		c.mu.Unlock()
 		err := c.Stop()
 		c.closeErr = errors.Join(err, c.log.Close())

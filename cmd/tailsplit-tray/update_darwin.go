@@ -140,14 +140,29 @@ func installDarwinUpdate(ctx context.Context, update appupdate.Package, executab
 			return fmt.Errorf("无法准备 App 替换（可能取消了管理员授权）: %v %s", err, strings.TrimSpace(output.String()))
 		case <-ticker.C:
 			if _, err := os.Stat(filepath.Join(update.Directory, "ready")); err == nil {
-				// The detached worker owns staging and cleanup after this handoff.
-				return shutdown(func(reconnect bool) error {
+				// The detached worker owns staging and cleanup after commit.
+				// If shutdown fails before committing proceed, signal abort so
+				// the worker removes staging immediately instead of waiting 90s.
+				committed := false
+				err := shutdown(func(reconnect bool) error {
 					choice := "--no-connect"
 					if reconnect {
 						choice = revision
 					}
-					return os.WriteFile(filepath.Join(update.Directory, "proceed"), []byte(choice+"\n"), 0o600)
+					if err := os.WriteFile(filepath.Join(update.Directory, "proceed"), []byte(choice+"\n"), 0o600); err != nil {
+						return err
+					}
+					committed = true
+					return nil
 				})
+				if err != nil && !committed {
+					_ = os.WriteFile(filepath.Join(update.Directory, "abort"), nil, 0o600)
+					select {
+					case <-finished:
+					case <-time.After(5 * time.Second):
+					}
+				}
+				return err
 			}
 		}
 	}

@@ -262,6 +262,9 @@ func main() {
 				}
 			})
 		})
+	updates.onError = func(err error) {
+		controller.RecordDesktopEvent("App update failed: " + err.Error())
+	}
 	var showConfiguration func()
 	var configurationWindow *desktopwindow.Window
 	panelReady := make(chan struct{})
